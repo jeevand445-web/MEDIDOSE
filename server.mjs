@@ -1,7 +1,13 @@
 import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { loadEnvFile } from 'node:process';
+import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { extractSamplePrescription } from './demo-prescriptions.mjs';
+
+const localEnv = fileURLToPath(new URL('./.env.local', import.meta.url));
+if (existsSync(localEnv)) loadEnvFile(localEnv);
 
 const host = process.env.MEDIDOSE_HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 3000);

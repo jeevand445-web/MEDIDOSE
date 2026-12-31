@@ -1,31 +1,37 @@
 # Medidose
 
-Local copy of the published [Medidose web app](https://medidose1.ai.studio/). It uses the published browser bundle and stylesheet, with runtime backend configuration and a local server for the demo endpoints.
+Local copy of the published [Medidose web app](https://medidose1.ai.studio/), connected to Supabase Auth, Postgres, Realtime, and private document storage.
 
 ## Run locally
 
-Requires Node.js 20 or later. No package installation is needed.
+Requires Node.js 20.12 or later. No package installation is needed.
 
 ```sh
 npm run dev
 ```
 
-Open [Medidose on localhost](http://127.0.0.1:3000/). Choose **Open Patient Demo**, **Open Caregiver Demo**, or **Open Pharmacist Demo**. Demo records and edits are stored in the browser. Clearing this site's browser data resets the demo.
+Open [Medidose on localhost](http://localhost:3000/) and choose **Continue with Google**. Use **Create Account** to choose a caregiver account or request pharmacist access. The three demo buttons still use fictional records stored in the browser.
 
-The local server simulates checkout and returns a receipt for test orders. The pharmacist's **Pre-fill with AI** button loads a deterministic editable draft for the built-in sample prescriptions. Other demo uploads use the manual review workflow.
+The local and connected checkouts both use simulated payments. In the demo, the pharmacist's pre-fill button loads a draft for built-in samples. Connected prescription analysis for new uploads requires an analysis endpoint.
 
-## Connect an authorized backend
+## Supabase configuration
 
-The public deployment provides compiled browser assets. Its original source project, private database schema and records, storage policies, and server functions are separate from this copy.
-
-For account sign-in, sign-up, password recovery, and shared data, configure a compatible Supabase deployment with the app's schema, row-level policies, authentication redirects, and private `documents` storage bucket. The connected checkout also expects the `create-payment` and `verify-payment` Edge Functions.
+This workspace's ignored `.env.local` points to the linked Medidose project, where the [database migration](supabase/migrations/20261231191739_medidose_backend_and_authorization.sql) is applied. To connect a different deployment, copy `.env.example` to `.env.local`, enter its URL and publishable key, and apply the migration. Without those two settings, the app runs in demo mode.
 
 | Environment variable | Purpose |
 | --- | --- |
+| `MEDIDOSE_SUPABASE_URL` | Supabase project URL. |
+| `MEDIDOSE_SUPABASE_PUBLISHABLE_KEY` | Browser-safe Supabase publishable key. |
 | `PORT` | Listening port. Defaults to `3000`. |
 | `MEDIDOSE_HOST` | Listening address. Defaults to `127.0.0.1`. |
-| `MEDIDOSE_SUPABASE_URL` | URL of the authorized compatible Supabase project. |
-| `MEDIDOSE_SUPABASE_PUBLISHABLE_KEY` | Its browser-safe `sb_publishable_` key. |
-| `MEDIDOSE_AI_ENDPOINT` | Optional HTTPS API endpoint for connected prescription analysis. |
+| `MEDIDOSE_AI_ENDPOINT` | Optional HTTPS endpoint for connected prescription analysis. |
 
-The connected analysis endpoint receives the user's bearer token and a JSON body with `fileBase64`, `mimeType`, `fileName`, and `patientName`. It must validate the token and pharmacist access, then return `{ "extraction": { "summary": "...", "medicines": [...] } }`. See [the local demo response](demo-prescriptions.mjs) for the medicine and timing-slot fields. The default demo runs without external database, payment, or prescription analysis credentials.
+Enable the Google provider in Supabase Auth. In Google Cloud, set the authorized redirect URI to `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`. In Supabase, allow the app callback origins, such as `http://localhost:3000/login`, `http://127.0.0.1:3000/login`, and the deployed site's exact `/login` URL. Start and finish sign-in on the same origin so the browser can complete the PKCE exchange. See the [Google provider setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) and [redirect URL guide](https://supabase.com/docs/guides/auth/redirect-urls).
+
+## Pharmacist approval
+
+New pharmacist applicants use a patient profile pending verification. A database administrator can review the request in Supabase under **Table Editor → profiles**, filtering on `pending_pharmacist_approval`. After verifying the applicant's credentials, set that account's `role` to `pharmacist`. The database clears the pending flag and the app opens the pharmacist portal when the profile refreshes. Caregiver access is granted by a patient's invitation and its permission settings.
+
+The [authorization checks](supabase/tests/authorization.sql) cover pharmacist approval, caregiver invitation permissions, prescription privacy, published schedules, and simulated checkout. Run the file with a database owner connection after applying the migration. It rolls back all test records.
+
+The optional analysis endpoint receives the signed-in user's bearer token and a JSON body with `fileBase64`, `mimeType`, `fileName`, and `patientName`. It must validate the session and pharmacist access, then return `{ "extraction": { "summary": "...", "medicines": [...] } }`. The [sample response](demo-prescriptions.mjs) shows the medicine and timing fields.
