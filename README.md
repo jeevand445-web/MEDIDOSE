@@ -14,6 +14,10 @@ Open [Medidose on localhost](http://localhost:3000/) and choose **Continue with 
 
 The local and connected checkouts both use simulated payments. In the demo, the pharmacist's pre-fill button loads a draft for built-in samples. Connected prescription analysis for new uploads requires an analysis endpoint.
 
+## Deploy
+
+The [Vercel project](https://vercel.com/jeevan-3eb2/medidose) is connected to this GitHub repository. Pushes to `main` deploy to [production](https://medidose-five.vercel.app/). Vercel supplies the production Supabase settings documented below.
+
 ## Supabase configuration
 
 This workspace's ignored `.env.local` points to the linked Medidose project, where the [database migration](supabase/migrations/20261231191739_medidose_backend_and_authorization.sql) is applied. To connect a different deployment, copy `.env.example` to `.env.local`, enter its URL and publishable key, and apply the migration. Without those two settings, the app runs in demo mode.
